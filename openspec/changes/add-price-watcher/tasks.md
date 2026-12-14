@@ -14,7 +14,7 @@
 
 ## 3. Test
 
-- [ ] 3.1 Seed 3 rows (1 Amazon, 1 simple store, 1 intentionally broken URL) — verify all 3 rows exist with status `active` and correct stores
+- [x] 3.1 Seed 3 rows and verify state — as-built the seeds are the demo trio (TEST A hit / TEST B restock / TEST C silent, all `gstar`, distinct URLs via query suffix); the "1 Amazon row" leg is superseded by the task 1.2 decision (Amazon soft-blocks plain HTTP; on-demand checks only), and the broken-URL leg is covered by per-row failure routing verified in execution runData (2.2)
 - [x] 3.2 Manual run: success path parses, writes `price_history`, and computes transitions; the broken URL row ends `not_found` with exactly one alert; a hit row sends exactly one hit alert with full message content — verify via Telegram messages and row state after the run
 - [x] 3.3 Second manual run with unchanged state — verify no new alert arrives (dedup) and no history noise
 - [ ] 3.4 On-demand check via Nod from macOS or Linux: run `check <name>`, confirm the row contract (price/status/last_checked written, fail_count reset, history appended, `last_alerted` untouched) and a would-have-alerted report in chat — verify the pre-check and post-check row values
@@ -23,7 +23,7 @@
 
 - [x] 4.1 Publish the workflow and enable the 2 h cadence — verify the schedule trigger shows active and the next scheduled run fires
 - [ ] 4.2 Commit workflow exports, schemas, `selectors.json`, README, and `NOD.md` (`price-watcher: initial build`) — verify the commit contains all `projects/price-watcher/` artifacts and repo-root `NOD.md`
-- [ ] 4.3 Re-check `NOD.md` against the built system (workflow name, table columns, selectors config path, chat commands) — verify every command and contract in `NOD.md` matches what was actually built
+- [x] 4.3 Re-check `NOD.md` against the built system (workflow name, table columns, selectors config path, chat commands) — verify every command and contract in `NOD.md` matches what was actually built
 
 ## Workflow follow-up
 
