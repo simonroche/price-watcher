@@ -7,9 +7,8 @@ invent rows or endpoints; build first, apply later.
 
 ## Service Overview
 
-- **Platform:** n8n instance at `https://vmi3328004.contaboserver`
-  (hostname as provided to the project; confirm public TLD at build).
-- **Workflow:** `Price watcher` — Schedule Trigger every 2 h, single
+- **Platform:** n8n instance at `https://vmi3328004.contaboserver.net`.
+- **Workflow:** `Price watcher 2h` (workflow id `SYC9axTUvd88tyFW`) — Schedule Trigger every 2 h, single
   runner. It never runs on Simon's machines and is never duplicated.
 - **Alert channel:** Telegram (one message per event). The cron is the
   only alert sender. Nod's chat replies are not alerts and must not

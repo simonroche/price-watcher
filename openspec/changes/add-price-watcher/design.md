@@ -2,7 +2,7 @@
 
 ## Context
 
-The platform is the existing n8n instance at `https://vmi3328004.contaboserver` (hostname as provided; confirm public TLD at build). n8n natively provides the cron scheduler, data tables, HTTP requests, Telegram alerts, and JSON import/export — no new services. Nod is the agent through which Simon manages rows in chat and which can run on-demand checks from either his macOS or Linux machines; the two-signal parse config lives in the repo (`projects/price-watcher/code/selectors.json`) and is fetched at runtime by the workflow from GitHub raw. Motivation: see proposal.md — Why.
+The platform is the existing n8n instance at `https://vmi3328004.contaboserver.net`. n8n natively provides the cron scheduler, data tables, HTTP requests, Telegram alerts, and JSON import/export — no new services. Nod is the agent through which Simon manages rows in chat and which can run on-demand checks from either his macOS or Linux machines; the two-signal parse config lives in the repo (`projects/price-watcher/code/selectors.json`) and is fetched at runtime by the workflow from GitHub raw. Motivation: see proposal.md — Why.
 
 ## Goals / Non-Goals
 

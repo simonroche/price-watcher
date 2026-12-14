@@ -1,0 +1,648 @@
+{
+  "name": "Price watcher 2h",
+  "nodes": [
+    {
+      "id": "726ec378-32b0-4361-989a-9380b40909ff",
+      "name": "Every 2 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "aefdb7ab-e0fc-4e08-9a7b-d71c71633816",
+      "name": "Load parse config",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        464
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://raw.githubusercontent.com/simonroche/price-watcher/main/projects/price-watcher/code/selectors.json",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "b6ce13d0-d3a9-49c0-bc48-baeb08ccf70f",
+      "name": "Sanitize config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        464
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst cfgIn = $input.all();\nlet cfg = cfgIn && cfgIn.length ? cfgIn[0].json : null;\nif (typeof cfg === 'string') {\n  try { cfg = JSON.parse(cfg); } catch (e) { cfg = null; }\n}\nconst out = {};\nif (cfg && typeof cfg === 'object') {\n  const keys = Object.keys(cfg);\n  for (let i = 0; i < keys.length; i++) {\n    const v = cfg[keys[i]];\n    if (v && typeof v === 'object' && typeof v.mode === 'string') { out[keys[i]] = v; }\n  }\n}\nreturn Object.keys(out).length ? [{ json: out }] : [];\n"
+      }
+    },
+    {
+      "id": "6db18671-640c-4976-a36d-ac48387b30ae",
+      "name": "Get watchlist rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        464
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Uu3QYWJxXu0Omfd",
+          "cachedResultName": "watchlist"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "eff8222e-b52e-4205-a73e-d079c079ad69",
+      "name": "Build fetch requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        464
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst cfgAll = $('Sanitize config').first().json;\nconst items = $input.all();\nconst out = [];\nfor (const item of items) {\n  const row = item.json || {};\n  const status = String(row.status || '');\n  const url = row.url ? String(row.url) : '';\n  if (status === 'paused' || !url) { continue; }\n  const store = String(row.store || '').trim();\n  const s = cfgAll && typeof cfgAll === 'object' ? cfgAll[store] : null;\n  const parts = url.split('?')[0].split('#')[0].split('/');\n  const handle = (parts.length ? parts[parts.length - 1] : '').toUpperCase();\n  let req;\n  if (s && s.mode === 'json' && s.endpoint) {\n    req = {\n      method: String(s.method || 'POST').toUpperCase(),\n      url: String(s.endpoint),\n      body: String(s.body).replace(/\\{\\s*handle\\s*\\}/g, handle),\n      parse: {\n        mode: 'json',\n        pricePath: String(s.price),\n        availPath: String(s.available),\n        availRule: String(s.available_rule || 'any'),\n        stockPath: s.secondary_availability ? String(s.secondary_availability).split(' ')[0] : null\n      }\n    };\n  } else {\n    req = {\n      method: 'GET',\n      url: url,\n      body: null,\n      parse: {\n        mode: 'html',\n        pricePath: s && s.price ? String(s.price) : 'class=\"a-offscreen\"',\n        availPath: s && s.available ? String(s.available) : '#availability'\n      }\n    };\n  }\n  out.push({ json: { row: row, req: req } });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "26df25e4-47b1-46db-bf94-a8f2c9e78816",
+      "name": "Json mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1392,
+        224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "mode-cond",
+              "leftValue": "={{ $json.req.parse.mode === 'json' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "de96a6f4-2991-4b8c-a691-fe9ea50b60f6",
+      "name": "Fetch store page JSON",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1616,
+        128
+      ],
+      "parameters": {
+        "method": "={{ $json.req.method }}",
+        "url": "={{ $json.req.url }}",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "69092b16-ce38-44e9-886a-3b2cbd5134f4",
+      "name": "Analyze result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        224
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst cur = $json || {};\nconst built = $('Process rows one at a time').first().json || {};\nconst row = built.row || {};\nconst req = built.req || {};\nconst parse = req.parse || {};\n\nconst now = new Date();\nconst nowIso = now.toISOString();\nconst lastMs = row.last_alerted ? Date.parse(row.last_alerted) : 0;\nconst dayAgo = !lastMs || isNaN(lastMs) ? true : (now.getTime() - lastMs) >= 86400000;\n\nfunction getPath(obj, path) {\n  if (path === null || path === undefined || path === '') { return null; }\n  const partsList = String(path).split('.');\n  let curVal = obj;\n  for (let i = 0; i < partsList.length; i++) {\n    if (curVal === null || curVal === undefined) { return null; }\n    const part = partsList[i];\n    if (part === '[*]' || part.slice(-3) === '[*]') {\n      const base = part === '[*]' ? null : part.slice(0, -3);\n      const rest = partsList.slice(i + 1).join('.');\n      curVal = base ? curVal[base] : curVal;\n      if (!Array.isArray(curVal)) { return null; }\n      const mapped = [];\n      for (let j = 0; j < curVal.length; j++) {\n        mapped.push(rest ? getPath(curVal[j], rest) : curVal[j]);\n      }\n      return mapped;\n    }\n    curVal = curVal[part];\n  }\n  return curVal === undefined ? null : curVal;\n}\n\nfunction parsePrice(raw) {\n  let numStr = String(raw).trim();\n  const cleaned = numStr.replace(/[^0-9.,]/g, '');\n  if (cleaned.indexOf(',') !== -1 && cleaned.indexOf('.') !== -1) {\n    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {\n      numStr = cleaned.split('.').join('').replace(/,/g, '.');\n    } else {\n      numStr = cleaned.split(',').join('');\n    }\n  } else if (cleaned.indexOf(',') !== -1) {\n    numStr = cleaned.replace(/,/g, '.');\n  } else {\n    numStr = cleaned;\n  }\n  const n = Number(numStr);\n  return isNaN(n) ? null : n;\n}\n\nlet kind = 'net_error';\nlet note = '';\nlet price = null;\nlet available = false;\n\nconst resp = cur.body !== undefined && cur.body !== null ? cur.body : (cur.data !== undefined && cur.data !== null ? cur.data : cur);\nconst statusCode = cur.statusCode === undefined || cur.statusCode === null ? null : cur.statusCode;\n\nif (cur.error !== undefined && cur.error !== null) {\n  kind = 'net_error';\n  note = typeof cur.error === 'object' ? JSON.stringify(cur.error) : String(cur.error);\n} else if (statusCode !== null && statusCode >= 400) {\n  kind = 'blocked';\n  note = 'HTTP ' + statusCode;\n} else if (parse.mode === 'json') {\n  let d = resp;\n  if (typeof d === 'string') {\n    try { d = JSON.parse(d); } catch (e) { d = null; }\n  }\n  const product = d && typeof d === 'object' ? getPath(d, 'data.product') : null;\n  if (!product) {\n    kind = 'not_found';\n    note = 'data.product missing';\n  } else {\n    const p = getPath(d, parse.pricePath);\n    if (p === null || p === undefined || p === '') {\n      kind = 'parse_error';\n      note = 'price path failed';\n    } else {\n      price = parsePrice(p);\n      const vals = getPath(d, parse.availPath);\n      if (Array.isArray(vals)) {\n        for (let k = 0; k < vals.length; k++) {\n          if (vals[k] === true) { available = true; }\n        }\n      } else if (parse.stockPath) {\n        const stock = getPath(d, parse.stockPath);\n        if (stock !== null && stock !== undefined && String(stock) !== 'NO_STOCK') { available = true; }\n      }\n      kind = 'parsed';\n    }\n  }\n} else {\n  const html = typeof resp === 'string' ? resp : JSON.stringify(resp);\n  const pm = html.match(/class=\"a-offscreen\"[^>]*>([^<]+)</);\n  if (!pm) {\n    kind = 'parse_error';\n    note = 'price element missing';\n  } else {\n    price = parsePrice(pm[1]);\n    const idx = html.indexOf('id=\"availability\"');\n    const chunk = idx >= 0 ? html.slice(idx, idx + 800) : '';\n    available = /in stock/i.test(chunk) && !/out of stock/i.test(chunk);\n    kind = 'parsed';\n  }\n}\n\nconst ok = kind === 'parsed' && price !== null;\n\nconst target = (row.target_price === undefined || row.target_price === null || row.target_price === '') ? null : Number(row.target_price);\nconst prev = (row.current_price === undefined || row.current_price === null || row.current_price === '') ? null : Number(row.current_price);\nconst fails = Number(row.fail_count || 0);\n\nlet alert = false;\nlet reason = '';\nif (ok && target !== null && price <= target && (prev === null || prev > target)) {\n  alert = true;\n  reason = 'price hit target';\n} else if (ok && target !== null && prev !== null && price <= target && price < prev && dayAgo) {\n  alert = true;\n  reason = 'new low below target';\n} else if (ok && available && ['not_found', 'blocked', 'parse_error'].indexOf(String(row.status)) !== -1) {\n  alert = true;\n  reason = 'back in stock';\n} else if (!ok && fails + 1 >= 18 && dayAgo) {\n  alert = true;\n  reason = 'checks keep failing: ' + kind;\n}\n\nconst newState = {\n  status: ok ? 'active' : String(kind),\n  current_price: ok ? price : (prev === null ? null : prev),\n  fail_count: ok ? 0 : fails + 1,\n  last_checked: nowIso,\n  last_alerted: alert ? nowIso : (row.last_alerted || null)\n};\n\nlet pricePart = ok ? ('price ' + price) : ('state: ' + kind);\nlet targetPart = target !== null ? (' / target ' + target) : '';\nconst alertText = 'Price watcher: ' + reason + '\\n' + String(row.name || '') + '\\n' + pricePart + targetPart + '\\n' + String(req.url || '');\n\nreturn {\n  json: {\n    row: row,\n    req: req,\n    result: { kind: kind, price: price, available: available, note: note },\n    gate: { alert: alert, reason: reason, alert_text: alertText, hist: ok, new: newState }\n  }\n};\n"
+      }
+    },
+    {
+      "id": "21a460d9-bc84-4b79-acd0-6667b7ca3048",
+      "name": "Has alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2064,
+        224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "alert-cond",
+              "leftValue": "={{ $json.gate.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "9033f901-73d6-4d26-af68-cf9d557f0764",
+      "name": "Send Telegram alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2288,
+        160
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "8271554807",
+        "text": "={{ $json.gate.alert_text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "webhookId": "563181ff-5fba-4e9f-ba97-923657dc0555",
+      "credentials": {
+        "telegramApi": {
+          "id": "2HGZgcYEme3YPhtr",
+          "name": "omen1902_bot"
+        }
+      }
+    },
+    {
+      "id": "923b0cca-0649-4261-81ce-054d420e7630",
+      "name": "Write row state",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2512,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Uu3QYWJxXu0Omfd",
+          "cachedResultName": "watchlist"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "url",
+              "condition": "eq",
+              "keyValue": "={{ $('Analyze result').first().json.row.url }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "current_price",
+              "displayName": "current_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fail_count",
+              "displayName": "fail_count",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_checked",
+              "displayName": "last_checked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "datetime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_alerted",
+              "displayName": "last_alerted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "datetime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "url": "={{ $('Analyze result').first().json.row.url }}",
+            "status": "={{ $('Analyze result').first().json.gate.new.status }}",
+            "current_price": "={{ $('Analyze result').first().json.gate.new.current_price }}",
+            "fail_count": "={{ $('Analyze result').first().json.gate.new.fail_count }}",
+            "last_checked": "={{ $('Analyze result').first().json.gate.new.last_checked }}",
+            "last_alerted": "={{ $('Analyze result').first().json.gate.new.last_alerted }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "2d24b737-c333-44cd-baf0-d5faec353c58",
+      "name": "Fetch store page GET",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1616,
+        320
+      ],
+      "parameters": {
+        "method": "={{ $json.req.method }}",
+        "url": "={{ $json.req.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c288203c-a9e6-42a7-9c16-d710a87dc2cc",
+      "name": "Process rows one at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1168,
+        464
+      ],
+      "parameters": {
+        "batchSize": 1
+      }
+    },
+    {
+      "id": "b0f51f03-f8b4-47a7-9327-010246a5264b",
+      "name": "Price succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2736,
+        224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hist-cond",
+              "leftValue": "={{ $('Analyze result').first().json.gate.hist }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "41dc65b8-0f4a-4d06-bb12-da5b7ce1806b",
+      "name": "Append price history",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2960,
+        304
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Mfy4PnScAJ4yarPs",
+          "cachedResultName": "price_history"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "id": "watch_id",
+              "displayName": "watch_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "checked_at",
+              "displayName": "checked_at",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "datetime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "watch_id": "={{ '' + $('Analyze result').first().json.row.id }}",
+            "price": "={{ $('Analyze result').first().json.gate.new.current_price }}",
+            "checked_at": "={{ $('Analyze result').first().json.gate.new.last_checked }}"
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 hours": {
+      "main": [
+        [
+          {
+            "node": "Load parse config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load parse config": {
+      "main": [
+        [
+          {
+            "node": "Sanitize config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize config": {
+      "main": [
+        [
+          {
+            "node": "Get watchlist rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get watchlist rows": {
+      "main": [
+        [
+          {
+            "node": "Build fetch requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build fetch requests": {
+      "main": [
+        [
+          {
+            "node": "Process rows one at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Json mode?": {
+      "main": [
+        [
+          {
+            "node": "Fetch store page JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch store page GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch store page JSON": {
+      "main": [
+        [
+          {
+            "node": "Analyze result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze result": {
+      "main": [
+        [
+          {
+            "node": "Has alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has alert?": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write row state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram alert": {
+      "main": [
+        [
+          {
+            "node": "Write row state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write row state": {
+      "main": [
+        [
+          {
+            "node": "Price succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch store page GET": {
+      "main": [
+        [
+          {
+            "node": "Analyze result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process rows one at a time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Json mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Append price history",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Process rows one at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append price history": {
+      "main": [
+        [
+          {
+            "node": "Process rows one at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  }
+}
