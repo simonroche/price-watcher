@@ -1,0 +1,16 @@
+{
+  "$comment": "n8n data table `watchlist` - one row per watched product. Column notes per NOD.md. Export side of OpenSpec task 1.1 (table creation on the n8n instance pending n8n access).",
+  "table": "watchlist",
+  "columns": [
+    { "name": "name", "type": "string", "required": true, "notes": "Simon's name for the product" },
+    { "name": "url", "type": "string", "required": true, "notes": "product page" },
+    { "name": "store", "type": "string", "required": true, "notes": "set by Nod from URL domain - never typed by Simon" },
+    { "name": "target_price", "type": "number", "required": false, "notes": "optional for restock-only rows" },
+    { "name": "current_price", "type": "number", "required": false, "notes": "from the last check; doubles as the previous check's price" },
+    { "name": "status", "type": "string", "required": true, "notes": "active | paused | not_found | blocked | parse_error" },
+    { "name": "last_checked", "type": "datetime", "required": false, "notes": "timestamp" },
+    { "name": "last_alerted", "type": "datetime", "required": false, "notes": "throttle for reminders/dedup - cron only" },
+    { "name": "fail_count", "type": "number", "required": true, "notes": "consecutive failed checks; dead-row counter" },
+    { "name": "notes", "type": "string", "required": false, "notes": "free text" }
+  ]
+}

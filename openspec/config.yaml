@@ -1,0 +1,24 @@
+schema: spec-driven
+
+context: |
+  Designs and tasks must cover macOS, and Linux
+  Write all artifacts in English
+
+rules:
+  proposal:
+    - Keep proposals under 500 words
+    - Always state what is out of scope
+    - Must use grill-with-docs skill
+  design:
+    - Must use c4-architecture skill
+  tasks:
+    - Break tasks into chunks of max 2 hours
+
+operations:
+  apply:
+    guidance:
+      - Keep test summaries concise
+  archive:
+    guidance:
+      - Summarize the archive outcome before finishing
+

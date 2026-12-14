@@ -1,0 +1,23 @@
+{
+  "$schema_note": "Contract from OpenSpec add-price-watcher D3. Keys are store identifiers inferred from the URL domain at add-time (never typed by hand). Both signals (price + available) required; never decide state from one signal alone.",
+  "gstar": {
+    "mode": "json",
+    "endpoint": "https://www.g-star.com/hub",
+    "method": "POST",
+    "body": "{\"query\":\"{ product(siteType: gstar, code: \\\"{handle}\\\", locale: \\\"en_us\\\") { code name url price { value currencyIso } fromPrice { value currencyIso } stockInformation { stockLevel } sizeInformation { sizes { value purchasable notPurchasableDueToStock } } } }\"}",
+    "headers": { "Content-Type": "application/json", "Origin": "https://www.g-star.com" },
+    "handle_from_url": "last path segment, uppercased (e.g. /en_us/shop/women/jeans/d22889-d788-h089 -> D22889-D788-H089)",
+    "price": "data.product.price.value",
+    "available": "data.product.sizeInformation.sizes[*].purchasable",
+    "available_rule": "any",
+    "secondary_availability": "data.product.stockInformation.stockLevel (observed: PLENTY; treat NO_STOCK/absent sizes as not-available)",
+    "notes": "G-STAR is NOT Shopify-family. GraphQL over plain HTTP, no auth. Locale is a quoted string \"en_us\" (unquoted fails Apollo enum validation); siteType is the enum gstar. price.value = current price, fromPrice.value = was-price."
+  },
+  "amazon": {
+    "mode": "html",
+    "fetch_blocked_plain_http": true,
+    "price": "#corePrice_feature_div .a-offscreen",
+    "available": "#availability span",
+    "notes": "Plain HTTP fetch is soft-blocked (blanket 404 'Page Not Found', see projects/price-watcher/README.md). The html selectors above are for Nod's browser-path fallback only. For the contabo cron, Amazon requires the Keepa API fallback (json mode) once Nod supplies a Keepa key; until then amazon rows must go through the blocked/fail_count path, never a bogus price."
+  }
+}

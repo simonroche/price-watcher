@@ -1,0 +1,9 @@
+{
+  "$comment": "n8n data table `price_history` - append-only price log. Retained even when the watchlist row is removed. Export side of OpenSpec task 1.1 (table creation on the n8n instance pending n8n access).",
+  "table": "price_history",
+  "columns": [
+    { "name": "watch_id", "type": "string", "required": true, "notes": "identifier of the watchlist row" },
+    { "name": "price", "type": "number", "required": true, "notes": "observed price at check time" },
+    { "name": "checked_at", "type": "datetime", "required": true, "notes": "timestamp of the check" }
+  ]
+}

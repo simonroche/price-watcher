@@ -1,0 +1,6 @@
+scripts:
+  setup: |
+    if [ ! -d "openspec" ]; then
+      nvm use 24
+      openspec init --tools opencode
+    fi
