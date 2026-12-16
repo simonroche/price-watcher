@@ -278,9 +278,10 @@
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $(\"Telegram Trigger\").item.json.message.chat.id }}",
-        "text": "={{ $json.output }}",
+        "text": "={{ $json.text }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "webhookId": "22845a8c-6ca4-4fed-a80f-37c9bc5aaf02",
@@ -288,6 +289,90 @@
         "telegramApi": {
           "id": "2HGZgcYEme3YPhtr",
           "name": "omen1902_bot"
+        }
+      }
+    },
+    {
+      "id": "e972af1a-f1b9-4119-8ef2-3e34c6162ec8",
+      "name": "To Plain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ],
+      "parameters": {
+        "jsCode": "let t = String($json.output ?? '');\nt = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nt = t.replace(/\\*\\*([^*]+)\\*\\*/g, '<b>$1</b>');\nt = t.replace(/`([^`]+)`/g, '<code>$1</code>');\nreturn [{ json: { text: t } }];"
+      }
+    },
+    {
+      "id": "6a7d5137-ac7f-4bf0-996e-a6bf554eacfd",
+      "name": "Nigel is typing",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        700,
+        260
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendChatAction",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "action": "typing"
+      },
+      "webhookId": "3c84aa7a-3549-4257-a6d2-3b308bcadfe1",
+      "credentials": {
+        "telegramApi": {
+          "id": "2HGZgcYEme3YPhtr",
+          "name": "omen1902_bot"
+        }
+      }
+    },
+    {
+      "id": "125a2919-a97e-413e-8683-5b007f75438c",
+      "name": "Wait 4s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        260
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 4,
+        "unit": "seconds"
+      },
+      "webhookId": "ec015b86-cd43-4e1d-9531-f27500d9cd25"
+    },
+    {
+      "id": "e5501afb-db1d-48d6-abde-4d79bc4d0388",
+      "name": "Still typing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1100,
+        260
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "t1",
+              "leftValue": "={{ $runIndex < 12 && !$('Send Reply').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
         }
       }
     }
@@ -300,15 +385,9 @@
             "node": "Nod",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "Nod": {
-      "main": [
-        [
+          },
           {
-            "node": "Send Reply",
+            "node": "Nigel is typing",
             "type": "main",
             "index": 0
           }
@@ -376,6 +455,61 @@
           {
             "node": "Nod",
             "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nod": {
+      "main": [
+        [
+          {
+            "node": "To Plain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "To Plain": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nigel is typing": {
+      "main": [
+        [
+          {
+            "node": "Wait 4s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 4s": {
+      "main": [
+        [
+          {
+            "node": "Still typing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still typing?": {
+      "main": [
+        [
+          {
+            "node": "Nigel is typing",
+            "type": "main",
             "index": 0
           }
         ]
