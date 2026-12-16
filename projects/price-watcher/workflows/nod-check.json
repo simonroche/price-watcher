@@ -1,0 +1,576 @@
+{
+  "name": "Nod check",
+  "nodes": [
+    {
+      "id": "f35f21e4-8146-487b-9f63-98d884b71b09",
+      "name": "Executed by Nod",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "name",
+              "type": "string",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "aefdb7ab-e0fc-4e08-9a7b-d71c71633816",
+      "name": "Load parse config",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        272,
+        304
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://raw.githubusercontent.com/simonroche/price-watcher/main/projects/price-watcher/code/selectors.json",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "6db18671-640c-4976-a36d-ac48387b30ae",
+      "name": "Get watchlist rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        304
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Uu3QYWJxXu0Omfd",
+          "cachedResultName": "watchlist"
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "60fd7852-b634-4fb9-b914-27c3968c6318",
+      "name": "Resolve row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        304
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst wantRaw = $('Executed by Nod').first().json || {};\nconst want = String(wantRaw.name || wantRaw.row || wantRaw.row_name || '').trim();\nif (!want) { return [{ json: { found: false, name: want, message: 'No row name provided. Nod must send {name: <exact row name>}.' } }]; }\nconst items = $input.all();\nfor (const item of items) {\n  const row = item.json || {};\n  if (String(row.name || '').trim() === want && row.url) {\n    const cfgAll = $('Load parse config').first().json || {};\n    const store = String(row.store || '').trim();\n    const s = cfgAll[store];\n    const parts = row.url.split('?')[0].split('#')[0].split('/');\n    const handle = (parts.length ? parts[parts.length - 1] : '').toUpperCase();\n    let req;\n    if (s && s.mode === 'json' && s.endpoint) {\n      req = {\n        method: String(s.method || 'POST').toUpperCase(),\n        url: String(s.endpoint),\n        body: String(s.body).replace(/\\{\\s*handle\\s*\\}/g, handle),\n        parse: {\n          mode: 'json',\n          pricePath: String(s.price),\n          availPath: String(s.available),\n          availRule: String(s.available_rule || 'any'),\n          stockPath: s.secondary_availability ? String(s.secondary_availability).split(' ')[0] : null\n        }\n      };\n    } else {\n      req = {\n        method: 'GET',\n        url: row.url,\n        body: null,\n        parse: {\n          mode: 'html',\n          pricePath: s && s.price ? String(s.price) : 'class=\"a-offscreen\"',\n          availPath: s && s.available ? String(s.available) : '#availability'\n        }\n      };\n    }\n    return [{ json: { found: true, name: want, row: row, req: req } }];\n  }\n}\nreturn [{ json: { found: false, name: want, message: 'Row not found: ' + want } }];\n"
+      }
+    },
+    {
+      "id": "25ff20e9-fbb0-4174-8ea3-47c724e1fb3e",
+      "name": "Row found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        944,
+        304
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "found-cond",
+              "leftValue": "={{ $json.found }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "26df25e4-47b1-46db-bf94-a8f2c9e78816",
+      "name": "Json mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1168,
+        224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "mode-cond",
+              "leftValue": "={{ $json.req.parse.mode === 'json' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "de96a6f4-2991-4b8c-a691-fe9ea50b60f6",
+      "name": "Fetch store page JSON",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1392,
+        128
+      ],
+      "parameters": {
+        "method": "={{ $json.req.method }}",
+        "url": "={{ $json.req.url }}",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "69092b16-ce38-44e9-886a-3b2cbd5134f4",
+      "name": "Analyze result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        224
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst cur = $json || {};\nconst built = $('Resolve row').first().json || {};\nconst row = built.row || {};\nconst req = built.req || {};\nconst parse = req.parse || {};\n\nconst now = new Date();\nconst nowIso = now.toISOString();\nconst lastMs = 0;\nconst dayAgo = true;\n\nfunction getPath(obj, path) {\n  if (path === null || path === undefined || path === '') { return null; }\n  const partsList = String(path).split('.');\n  let curVal = obj;\n  for (let i = 0; i < partsList.length; i++) {\n    if (curVal === null || curVal === undefined) { return null; }\n    const part = partsList[i];\n    if (part === '[*]' || part.slice(-3) === '[*]') {\n      const base = part === '[*]' ? null : part.slice(0, -3);\n      const rest = partsList.slice(i + 1).join('.');\n      curVal = base ? curVal[base] : curVal;\n      if (!Array.isArray(curVal)) { return null; }\n      const mapped = [];\n      for (let j = 0; j < curVal.length; j++) {\n        mapped.push(rest ? getPath(curVal[j], rest) : curVal[j]);\n      }\n      return mapped;\n    }\n    curVal = curVal[part];\n  }\n  return curVal === undefined ? null : curVal;\n}\n\nfunction parsePrice(raw) {\n  let numStr = String(raw).trim();\n  const cleaned = numStr.replace(/[^0-9.,]/g, '');\n  if (cleaned.indexOf(',') !== -1 && cleaned.indexOf('.') !== -1) {\n    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {\n      numStr = cleaned.split('.').join('').replace(/,/g, '.');\n    } else {\n      numStr = cleaned.split(',').join('');\n    }\n  } else if (cleaned.indexOf(',') !== -1) {\n    numStr = cleaned.replace(/,/g, '.');\n  } else {\n    numStr = cleaned;\n  }\n  const n = Number(numStr);\n  return isNaN(n) ? null : n;\n}\n\nlet kind = 'net_error';\nlet note = '';\nlet price = null;\nlet available = false;\n\nconst resp = cur.body !== undefined && cur.body !== null ? cur.body : (cur.data !== undefined && cur.data !== null ? cur.data : cur);\nconst statusCode = cur.statusCode === undefined || cur.statusCode === null ? null : cur.statusCode;\n\nif (cur.error !== undefined && cur.error !== null) {\n  kind = 'net_error';\n  note = typeof cur.error === 'object' ? JSON.stringify(cur.error) : String(cur.error);\n} else if (statusCode !== null && statusCode >= 400) {\n  kind = 'blocked';\n  note = 'HTTP ' + statusCode;\n} else if (parse.mode === 'json') {\n  let d = resp;\n  if (typeof d === 'string') {\n    try { d = JSON.parse(d); } catch (e) { d = null; }\n  }\n  const product = d && typeof d === 'object' ? getPath(d, 'data.product') : null;\n  if (!product) {\n    kind = 'not_found';\n    note = 'data.product missing';\n  } else {\n    const p = getPath(d, parse.pricePath);\n    if (p === null || p === undefined || p === '') {\n      kind = 'parse_error';\n      note = 'price path failed';\n    } else {\n      price = parsePrice(p);\n      const vals = getPath(d, parse.availPath);\n      if (Array.isArray(vals)) {\n        for (let k = 0; k < vals.length; k++) {\n          if (vals[k] === true) { available = true; }\n        }\n      } else if (parse.stockPath) {\n        const stock = getPath(d, parse.stockPath);\n        if (stock !== null && stock !== undefined && String(stock) !== 'NO_STOCK') { available = true; }\n      }\n      kind = 'parsed';\n      if (price === null) {\n        kind = 'parse_error';\n        note = 'price not numeric';\n      }\n    }\n  }\n} else {\n  const html = typeof resp === 'string' ? resp : JSON.stringify(resp);\n  const pm = html.match(/class=\"a-offscreen\"[^>]*>([^<]+)</);\n  if (!pm) {\n    kind = 'parse_error';\n    note = 'price element missing';\n  } else {\n    price = parsePrice(pm[1]);\n    const idx = html.indexOf('id=\"availability\"');\n    const chunk = idx >= 0 ? html.slice(idx, idx + 800) : '';\n    available = /in stock/i.test(chunk) && !/out of stock/i.test(chunk);\n    kind = 'parsed';\n  }\n}\n\nconst ok = kind === 'parsed' && price !== null;\n\nconst target = (row.target_price === undefined || row.target_price === null || row.target_price === '') ? null : Number(row.target_price);\nconst prev = (row.current_price === undefined || row.current_price === null || row.current_price === '') ? null : Number(row.current_price);\nconst fails = Number(row.fail_count || 0);\n\nlet alert = false;\nlet reason = 'none';\nif (ok && target !== null && price <= target && (prev === null || prev > target)) {\n  alert = true;\n  reason = 'price hit target';\n} else if (ok && target !== null && prev !== null && price <= target && price < prev && dayAgo) {\n  alert = true;\n  reason = 'new low below target';\n} else if (ok && available && ['not_found', 'blocked', 'parse_error'].indexOf(String(row.status)) !== -1) {\n  alert = true;\n  reason = 'back in stock';\n} else if (!ok && fails + 1 >= 18 && dayAgo) {\n  alert = true;\n  reason = 'checks keep failing: ' + kind;\n}\n\nconst result = { kind: kind, price: price, available: available, note: note };\nreturn {\n  json: {\n    row: row,\n    req: req,\n    result: result,\n    gate: { alert: alert, reason: reason, hist: ok, new: {\n      status: ok ? 'active' : String(kind),\n      current_price: ok ? price : (prev === null ? null : prev),\n      fail_count: ok ? 0 : fails + 1,\n      last_checked: nowIso\n    } }\n  }\n};\n"
+      }
+    },
+    {
+      "id": "923b0cca-0649-4261-81ce-054d420e7630",
+      "name": "Write row state",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        224
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Uu3QYWJxXu0Omfd",
+          "cachedResultName": "watchlist"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ String($('Analyze result').first().json.row.id) }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "current_price",
+              "displayName": "current_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fail_count",
+              "displayName": "fail_count",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_checked",
+              "displayName": "last_checked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "datetime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "status": "={{ $('Analyze result').first().json.gate.new.status }}",
+            "current_price": "={{ $('Analyze result').first().json.gate.new.current_price }}",
+            "fail_count": "={{ $('Analyze result').first().json.gate.new.fail_count }}",
+            "last_checked": "={{ $('Analyze result').first().json.gate.new.last_checked }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "2d24b737-c333-44cd-baf0-d5faec353c58",
+      "name": "Fetch store page GET",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1392,
+        320
+      ],
+      "parameters": {
+        "method": "={{ $json.req.method }}",
+        "url": "={{ $json.req.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6cac2046-51ac-4c86-b561-d77996b2a4e4",
+      "name": "Reply to Nod",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        352
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst res = $('Resolve row').first().json || {};\nif (!res.found) {\n  return [{ json: { ok: false, name: String(res.name || ''), message: String(res.message || 'row not found') } }];\n}\nconst a = $('Analyze result').first().json || {};\nconst row = a.row || res.row || {};\nconst result = a.result || {};\nconst gate = a.gate || {};\nconst gNew = gate.new || {};\nconst target = (row.target_price === undefined || row.target_price === null || row.target_price === '') ? null : Number(row.target_price);\nconst ok = result.kind === 'parsed' && result.price !== null;\nconst targetPart = target !== null ? ' / target ' + target : '';\nconst body = ok\n  ? ('price ' + result.price + targetPart + ' / in stock: ' + (result.available ? 'yes' : 'no'))\n  : ('state: ' + String(result.kind) + (result.note ? ' (' + String(result.note) + ')' : ''));\nconst lines = [];\nlines.push(String(row.name || ''));\nlines.push(body);\nlines.push('row status: ' + String(row.status || '') + ' -> ' + String(gNew.status || '') + ' / fail_count ' + String(row.fail_count || 0) + ' -> ' + String(gNew.fail_count === undefined || gNew.fail_count === null ? '' : gNew.fail_count));\nlines.push('would-have-alerted: ' + (gate.alert ? String(gate.reason) : 'no'));\nlines.push('price history appended: ' + (gate.hist ? 'yes' : 'no'));\nlines.push('last_alerted untouched (cron-only).');\nreturn [{ json: { ok: true, name: String(row.name || ''), message: lines.join('\\\\n'), detail: { result: result, gate: gate } } }];\n"
+      }
+    },
+    {
+      "id": "b0f51f03-f8b4-47a7-9327-010246a5264b",
+      "name": "Price succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2064,
+        224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hist-cond",
+              "leftValue": "={{ $('Analyze result').first().json.gate.hist }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "41dc65b8-0f4a-4d06-bb12-da5b7ce1806b",
+      "name": "Append price history",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2288,
+        160
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Mfy4PnScAJ4yarPs",
+          "cachedResultName": "price_history"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "id": "watch_id",
+              "displayName": "watch_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "checked_at",
+              "displayName": "checked_at",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "datetime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "value": {
+            "watch_id": "={{ '' + $('Analyze result').first().json.row.id }}",
+            "price": "={{ $('Analyze result').first().json.gate.new.current_price }}",
+            "checked_at": "={{ $('Analyze result').first().json.gate.new.last_checked }}"
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Executed by Nod": {
+      "main": [
+        [
+          {
+            "node": "Load parse config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load parse config": {
+      "main": [
+        [
+          {
+            "node": "Get watchlist rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get watchlist rows": {
+      "main": [
+        [
+          {
+            "node": "Resolve row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve row": {
+      "main": [
+        [
+          {
+            "node": "Row found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Row found?": {
+      "main": [
+        [
+          {
+            "node": "Json mode?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply to Nod",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Json mode?": {
+      "main": [
+        [
+          {
+            "node": "Fetch store page JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch store page GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch store page JSON": {
+      "main": [
+        [
+          {
+            "node": "Analyze result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze result": {
+      "main": [
+        [
+          {
+            "node": "Write row state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write row state": {
+      "main": [
+        [
+          {
+            "node": "Price succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch store page GET": {
+      "main": [
+        [
+          {
+            "node": "Analyze result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Append price history",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply to Nod",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append price history": {
+      "main": [
+        [
+          {
+            "node": "Reply to Nod",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [
+    {
+      "id": "25efc284-34e7-42ec-95d2-b70a2abced74",
+      "name": "Nod single-row check",
+      "nodeNames": [
+        "Load parse config",
+        "Get watchlist rows",
+        "Resolve row",
+        "Row found?",
+        "Json mode?",
+        "Fetch store page JSON",
+        "Fetch store page GET",
+        "Analyze result",
+        "Write row state",
+        "Price succeeded?",
+        "Append price history",
+        "Reply to Nod"
+      ],
+      "description": "On-demand check of one watchlist row"
+    }
+  ]
+}

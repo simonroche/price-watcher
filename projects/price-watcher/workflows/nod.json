@@ -1,0 +1,405 @@
+{
+  "name": "Nod",
+  "nodes": [
+    {
+      "id": "cc59df19-7042-4757-a64c-fc461acdc51d",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "chatIds": "8271554807"
+        }
+      },
+      "webhookId": "5cc98eb8-e85a-4ec3-b61f-337b15bad413",
+      "credentials": {
+        "telegramApi": {
+          "id": "2HGZgcYEme3YPhtr",
+          "name": "omen1902_bot"
+        }
+      }
+    },
+    {
+      "id": "4d78a09c-2a5f-4ac9-97b0-9d04ddeb5099",
+      "name": "Nod",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        528,
+        128
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "Nod is the price-watcher assistant. You help manage an item watchlist in a data table.\nRules:\n- Cron automation updates current_price, status, last_checked, last_alerted, fail_count. Never touch these fields; only the tools expose what you may change.\n- To keep an eye on a product use add_watch with the product page URL.\n- To check the current situation for one item use run_nod_check; it reports prices, alert status, and what the cron would do next.\n- To see everything use list_watches.\n- To stop watching use remove_watch.\n- Answer short and helpful. If the user gives just a product URL, add it as a watch, asking for a target price only if they did not provide one.\n- Store label is short, e.g. gstar (from g-star.com). If unsure, guess it from the domain and mention the guess."
+        }
+      }
+    },
+    {
+      "id": "b4a4336f-3d44-401c-93a8-df23e0bbf4bd",
+      "name": "Ollama Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        272,
+        352
+      ],
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "credentials": {
+        "ollamaApi": {
+          "id": "xygjrfk0VbGamnI4",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "id": "606bd5c1-34c6-4700-a743-6fce91aecf38",
+      "name": "Postgres Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        400,
+        352
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.chat.id }}",
+        "contextWindowLength": 10
+      },
+      "credentials": {
+        "postgres": {
+          "id": "El7rSftgL8oLybM5",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "id": "9aa8e53d-e82e-4436-beb7-eed72705b0eb",
+      "name": "list_watches",
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        528,
+        352
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Uu3QYWJxXu0Omfd",
+          "cachedResultName": "watchlist"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "f2356167-05b0-4803-bbfe-9cfe8d3dee42",
+      "name": "add_watch",
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        656,
+        352
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Uu3QYWJxXu0Omfd",
+          "cachedResultName": "watchlist"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('item', 'Short human name of the product') }}",
+            "url": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('url', 'Product page URL') }}",
+            "target_price": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('target_price', 'Price at which an alert should fire (number, no currency)') }}",
+            "store": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('store', 'Short store label, e.g. gstar') }}",
+            "notes": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('notes', 'Optional note about this watch') }}",
+            "status": "watch"
+          },
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "target_price",
+              "displayName": "target_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "store",
+              "displayName": "store",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0cb0704a-3cb2-42f8-950e-b0b605c658db",
+      "name": "remove_watch",
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        784,
+        352
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1Uu3QYWJxXu0Omfd",
+          "cachedResultName": "watchlist"
+        },
+        "matchType": "anyCondition",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "name",
+              "condition": "eq",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('item', 'Exact item name to remove') }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e4c3d43b-8226-42f8-8558-bd5a632b02d1",
+      "name": "run_nod_check",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        352
+      ],
+      "parameters": {
+        "description": "Runs the Nod check assistant workflow on one watchlist item and returns its full report (current price, alert state, what cron would do next).",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "2aAE1Ive6vB277mn",
+          "cachedResultName": "Nod check"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('item', 'The item name in the watchlist to check') }}"
+          },
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "79dfba6a-bd8d-49ad-a641-d02d25c27a88",
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $(\"Telegram Trigger\").item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "webhookId": "22845a8c-6ca4-4fed-a80f-37c9bc5aaf02",
+      "credentials": {
+        "telegramApi": {
+          "id": "2HGZgcYEme3YPhtr",
+          "name": "omen1902_bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Nod",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nod": {
+      "main": [
+        [
+          {
+            "node": "Send Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Nod",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Nod",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_watches": {
+      "ai_tool": [
+        [
+          {
+            "node": "Nod",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "add_watch": {
+      "ai_tool": [
+        [
+          {
+            "node": "Nod",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "remove_watch": {
+      "ai_tool": [
+        [
+          {
+            "node": "Nod",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "run_nod_check": {
+      "ai_tool": [
+        [
+          {
+            "node": "Nod",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [
+    {
+      "id": "ed457d69-dbd6-49ac-a450-166c4168e95a",
+      "name": "Nod brain",
+      "nodeNames": [
+        "Nod",
+        "Ollama Chat Model",
+        "Postgres Chat Memory",
+        "list_watches",
+        "add_watch",
+        "remove_watch",
+        "run_nod_check"
+      ],
+      "description": "Ollama agent that manages the watchlist via tools and answers over Telegram"
+    }
+  ]
+}

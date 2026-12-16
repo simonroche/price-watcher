@@ -18,6 +18,7 @@
 - [x] 3.2 Manual run: success path parses, writes `price_history`, and computes transitions; the broken URL row ends `not_found` with exactly one alert; a hit row sends exactly one hit alert with full message content — verify via Telegram messages and row state after the run
 - [x] 3.3 Second manual run with unchanged state — verify no new alert arrives (dedup) and no history noise
 - [ ] 3.4 On-demand check via Nod from macOS or Linux: run `check <name>`, confirm the row contract (price/status/last_checked written, fail_count reset, history appended, `last_alerted` untouched) and a would-have-alerted report in chat — verify the pre-check and post-check row values
+  - As-built: Nod is a Telegram AI-agent workflow (D8), so the "chat" for this task is the `omen1902_bot` Telegram DM; remaining live leg blocked on Simon messaging the bot (agent `Nod` `aDrnFFWDbeKeRhby` is published, Ollama `qwen2.5:7b` tool-calling verified via probe on-instance).
 
 ## 4. Ship
 

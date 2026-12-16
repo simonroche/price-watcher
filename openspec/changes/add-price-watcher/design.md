@@ -80,6 +80,9 @@ One message per event: watch name, url, observed price (vs target for hits), sto
 ### D7 — Amazon fetch mode
 Open option set, decided at build (task 1.2) and recorded in README: (a) plain HTTP with realistic headers; (b) Amazon "connection actions" from the n8n workflow; (c) on-demand-only via Nod. On-demand (D5) is always available as the fallback regardless.
 
+### D8 — Nod chat mechanism (n8n AI Agent + Ollama)
+Simon chose to **stay on Ollama** (no external LLM API keys). n8n's agent-builder app was rejected: its provider list has no Ollama, and no hosted-LLM credentials exist on the instance. As-built, Nod is a LangChain AI-agent workflow (`workflows/nod.json`, workflow `aDrnFFWDbeKeRhby`): Telegram trigger restricted to Simon's chat → AI Agent (`qwen2.5:7b` via `lmChatOllama`, tool-calling loop verified on-instance) → Telegram reply. Sub-nodes: Postgres chat memory (per chat session, `n8n_chat_histories`); dataTableTools `list_watches` / `add_watch` / `remove_watch` on the `watchlist` table (`add_watch` inserts `status='watch'` only); and a Call-n8n-Workflow-Tool `run_nod_check` → the "Nod check" sub-workflow (`2aAE1Ive6vB277mn`) which implements the D5 contract. The tools Nod exposes can never write `last_alerted`, `fail_count`, `current_price`, `last_checked`, or change `status` after creation — the D2/D5 gate stays with the cron and the check sub-workflow.
+
 ## Architecture
 
 C4 Level 1 — System Context:
