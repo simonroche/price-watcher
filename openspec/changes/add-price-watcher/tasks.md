@@ -19,6 +19,7 @@
 - [x] 3.3 Second manual run with unchanged state — verify no new alert arrives (dedup) and no history noise
 - [ ] 3.4 On-demand check via Nod from macOS or Linux: run `check <name>`, confirm the row contract (price/status/last_checked written, fail_count reset, history appended, `last_alerted` untouched) and a would-have-alerted report in chat — verify the pre-check and post-check row values
   - As-built: Nod is a Telegram AI-agent workflow (D8), so the "chat" for this task is the `omen1902_bot` Telegram DM; remaining live leg blocked on Simon messaging the bot (agent `Nod` `aDrnFFWDbeKeRhby` is published, Ollama `qwen2.5:7b` tool-calling verified via probe on-instance).
+  - Row-contract leg verified 2026-12-16: executed "Nod check" `2aAE1Ive6vB277mn` directly (via temp runner, archived) with `{name:'TEST A hit'}` — report: price 102/target 120, in stock yes, `would-have-alerted: no`, history appended; post-row diff confirms only row 1 changed (`last_checked` 07:00→07:13Z), `current_price` 102, `fail_count` 0, `last_alerted` untouched (cron-only), exactly one `price_history` row (watch_id 1, price 102) appended; TEST B/C rows untouched; unnamed call returns `ok:false` guard message.
 
 ## 4. Ship
 
