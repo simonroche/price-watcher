@@ -23,7 +23,7 @@
 ## 4. Ship
 
 - [x] 4.1 Publish the workflow and enable the 2 h cadence — verify the schedule trigger shows active and the next scheduled run fires
-- [ ] 4.2 Commit workflow exports, schemas, `selectors.json`, README, and `NOD.md` (`price-watcher: initial build`) — verify the commit contains all `projects/price-watcher/` artifacts and repo-root `NOD.md`
+- [x] 4.2 Commit workflow exports, schemas, `selectors.json`, README, and `NOD.md` (`price-watcher: initial build`) — verify the commit contains all `projects/price-watcher/` artifacts and repo-root `NOD.md`
 - [x] 4.3 Re-check `NOD.md` against the built system (workflow name, table columns, selectors config path, chat commands) — verify every command and contract in `NOD.md` matches what was actually built
 
 ## Workflow follow-up
